@@ -1,0 +1,13 @@
+
+# IntelliJ project files
+.idea
+*.iml
+out
+gen
+
+# Node 依赖与构建临时目录
+node_modules/
+.tmp/
+
+# 本地游戏目录,不入库
+game/

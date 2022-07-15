@@ -1,0 +1,11 @@
+# 根目录构建上下文只服务 caddy / go-cqhttp / node-onebot 的“复制构建文件到根”流程，
+# 排除体积大且与镜像无关的内容
+.git
+.idea
+.tmp
+out
+gen
+game
+**/node_modules
+**/dist
+*.zip
