@@ -1,0 +1,31 @@
+name: scripts
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - .github/scripts/**
+      - .github/workflows/scripts.yml
+  pull_request:
+    paths:
+      - .github/scripts/**
+      - .github/workflows/scripts.yml
+permissions:
+  contents: read
+concurrency:
+  group: scripts
+  cancel-in-progress: false
+jobs:
+  check-upstream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check Out
+        uses: actions/checkout@v7
+
+      - name: Test upstream check
+        run: bash .github/scripts/check-upstream.test.sh
+
+      - name: Shell syntax
+        run: |
+          for file in .github/scripts/*.sh; do bash -n "$file"; done
+          for file in dsh/tests/*.sh; do sh -n "$file"; done
