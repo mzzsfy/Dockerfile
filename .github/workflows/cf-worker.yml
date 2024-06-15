@@ -1,0 +1,26 @@
+name: cf-worker
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - cf-worker/**
+      - .github/workflows/cf-worker.yml
+  pull_request:
+    paths:
+      - cf-worker/**
+      - .github/workflows/cf-worker.yml
+permissions:
+  contents: read
+concurrency:
+  group: cf-worker
+  cancel-in-progress: false
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check Out
+        uses: actions/checkout@v7
+
+      - name: Test
+        run: node --test cf-worker/*.test.mjs
