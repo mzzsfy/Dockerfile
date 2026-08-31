@@ -1,0 +1,170 @@
+name: dsh
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 16 */2 * *'
+permissions:
+  contents: read
+concurrency:
+  group: dsh
+  cancel-in-progress: false
+jobs:
+  # 上游检查, 未更新则跳过; 镜像 tag 在合并阶段用同一时钟计算
+  prepare:
+    runs-on: ubuntu-latest
+    outputs:
+      skip: ${{ steps.check.outputs.skip }}
+    steps:
+      - name: Check Out
+        uses: actions/checkout@v7
+
+      # 定时触发时检查上游是否有更新,未更新则跳过构建推送;本地文件改动需手动触发才会构建
+      - name: Check upstream
+        id: check
+        continue-on-error: true
+        env:
+          TRIGGER: ${{ github.event_name }}
+          HUB_USER: ${{ secrets.DOCKER_HUB_USERNAME }}
+        run: |
+          hub_time() { curl -sf --max-time 30 "https://hub.docker.com/v2/repositories/$1/tags/$2" | jq -r '.tag_last_pushed // ""'; }
+          npm_time() { curl -sf --max-time 30 "https://registry.npmjs.org/$1" | jq -r '."dist-tags".latest as $v | .time[$v] // ""'; }
+          pnpm_time=$(npm_time "pnpm") || pnpm_time=""
+          node_time=$(hub_time library/node 24-bookworm-slim) || node_time=""
+          ours_time=$(hub_time "$HUB_USER/dsh" latest) || ours_time=""
+          ./.github/scripts/check-upstream.sh "$ours_time" "$pnpm_time" "$node_time"
+
+  # 镜像行为验收,通过后才推送
+  verify:
+    needs: prepare
+    if: needs.prepare.outputs.skip != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Out
+        uses: actions/checkout@v7
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Build test image
+        uses: docker/build-push-action@v7
+        with:
+          context: ./dsh
+          load: true
+          tags: dsh-persistence-test
+          platforms: linux/amd64
+          cache-from: type=gha,scope=dsh-amd64
+
+      - name: Verify environment persistence
+        timeout-minutes: 40
+        run: sh dsh/tests/ci.sh dsh-persistence-test full
+
+  # 各平台在对应架构的原生 runner 上构建,避免 qemu 用户态模拟下 node 随机段错误
+  build:
+    needs: [prepare, verify]
+    if: needs.prepare.outputs.skip != 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: linux/amd64
+            runner: ubuntu-latest
+            arch: amd64
+          - platform: linux/arm64
+            runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - name: Check Out
+        uses: actions/checkout@v7
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # 只推 digest,不落 tag,合并阶段才产生对外 tag
+      - name: Build by digest
+        id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: ./dsh
+          file: ./dsh/Dockerfile
+          platforms: ${{ matrix.platform }}
+          # 复用 dsh-test 与 verify 写下的同名 scope 缓存
+          cache-from: type=gha,scope=dsh-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=dsh-${{ matrix.arch }}
+          # provenance 会生成附加 attestation 子 manifest,合并时会把未知平台一并并入
+          provenance: false
+          outputs: type=image,name=${{ secrets.DOCKER_HUB_USERNAME }}/dsh,push-by-digest=true,name-canonical=true,push=true
+
+      - name: Export digest
+        run: |
+          mkdir -p "${{ runner.temp }}/digests"
+          digest="${{ steps.build.outputs.digest }}"
+          touch "${{ runner.temp }}/digests/${digest#sha256:}"
+
+      - name: Upload digest
+        uses: actions/upload-artifact@v7
+        with:
+          name: digest-${{ matrix.arch }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # 合并各平台 digest 为多架构 manifest
+  merge:
+    needs: [prepare, build]
+    runs-on: ubuntu-latest
+    steps:
+      # 按名称精确下载: buildx 还会上传构建记录产物, 通配 digest-* 会连带取到
+      - name: Download amd64 digest
+        uses: actions/download-artifact@v8
+        with:
+          name: digest-amd64
+          path: ${{ runner.temp }}/digests/amd64
+
+      - name: Download arm64 digest
+        uses: actions/download-artifact@v8
+        with:
+          name: digest-arm64
+          path: ${{ runner.temp }}/digests/arm64
+
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Create manifest list
+        env:
+          HUB_USER: ${{ secrets.DOCKER_HUB_USERNAME }}
+        run: |
+          # 时区只影响 tag 名的时间戳
+          export TZ=Asia/Shanghai
+          image="$HUB_USER/dsh"
+          tags="$image:$(date +'%y-%m-%d_%H-%M'),$image:latest"
+          # digest 文件是空的，值取自文件名
+          amd64=$(ls "${{ runner.temp }}/digests/amd64" | head -n 1)
+          arm64=$(ls "${{ runner.temp }}/digests/arm64" | head -n 1)
+          for digest in "$amd64" "$arm64"; do
+            case "$digest" in
+              *[!0-9a-f]* | "") echo "digest 不合法: $digest" >&2; exit 1 ;;
+            esac
+          done
+          echo "合并 $tags amd64=$amd64 arm64=$arm64"
+          docker buildx imagetools create \
+            $(echo "$tags" | tr ',' '\n' | sed 's/^/-t /') \
+            "$image@sha256:$amd64" "$image@sha256:$arm64"
+
+      # 打印 docker 镜像 SHA256 Hash 值
+      - name: Image digest
+        env:
+          HUB_USER: ${{ secrets.DOCKER_HUB_USERNAME }}
+        run: docker buildx imagetools inspect "$HUB_USER/dsh:latest"
