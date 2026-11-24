@@ -1,0 +1,29 @@
+name: plugins
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - newapi_plugins/**
+      - .github/workflows/plugins.yml
+  pull_request:
+    paths:
+      - newapi_plugins/**
+      - .github/workflows/plugins.yml
+permissions:
+  contents: read
+concurrency:
+  group: plugins
+  cancel-in-progress: false
+jobs:
+  context-limit-guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check Out
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Test
+        run: bun test newapi_plugins/context-limit-guard/
