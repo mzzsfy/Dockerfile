@@ -3,6 +3,9 @@ FROM node:alpine
 ENV LANG=C.UTF-8 TZ=Asia/Shanghai
 
 ADD --chmod=0755 ./docker-entrypoint.sh /docker-entrypoint.sh
-RUN apk add --no-cache tzdata ffmpeg && npm i oicq@1 -g && npm cache clean -f
+RUN sed -i -e 's|https://dl-cdn.alpinelinux.org|https://mirrors.aliyun.com|g' -e 's|https://cdn.alpinelinux.org|https://mirrors.aliyun.com/alpine|g' /etc/apk/repositories \
+  && apk add --no-cache tzdata ffmpeg \
+  && npm config set registry https://registry.npmmirror.com \
+  && npm i oicq@1 -g && npm cache clean -f
 
 ENTRYPOINT ["/docker-entrypoint.sh"]

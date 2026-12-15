@@ -10,6 +10,8 @@
 
 构建后由 `buildBefore.sh` 放宽 `/app` 权限并写入 `install.lock`;Laravel 需要 `storage` 与 `bootstrap/cache` 可写,`chmod -R 777 /app` 是沿用的脚本行为,权限偏宽,自行部署时可收窄到这两个目录。
 
+构建时 composer 默认源替换为阿里云 Packagist 镜像（`https://mirrors.aliyun.com/composer/`）。
+
 ## 已知限制
 
 - PHP 8.1 已结束安全支持,基础镜像不再获得 CVE 修复;升级 PHP 会越过 Laravel 6 的兼容上限,需要先迁移应用。

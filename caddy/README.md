@@ -8,6 +8,8 @@ more dns plugin
 
 单独的镜像目录也能构建，插件名通过构建参数传入：
 
+构建时 apk 源替换为阿里云镜像（`mirrors.aliyun.com`）。
+
 ```shell
 docker build --build-arg plugin=cloudflare -t caddy-dns:cloudflare ./caddy
 ```
@@ -21,5 +23,4 @@ docker run -it --name caddy mzzsfy/caddy-dns:alidns
 
 docker run -it --name caddy mzzsfy/caddy-dns:cloudflare
 ```
-
 

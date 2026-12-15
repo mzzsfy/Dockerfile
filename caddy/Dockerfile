@@ -7,7 +7,8 @@ RUN test -n "${plugin}" && xcaddy build \
 
 FROM caddy
 ENV LANG=C.UTF-8 TZ=Asia/Shanghai
-RUN apk update && \
+RUN sed -i -e 's|https://dl-cdn.alpinelinux.org|https://mirrors.aliyun.com|g' -e 's|https://cdn.alpinelinux.org|https://mirrors.aliyun.com/alpine|g' /etc/apk/repositories && \
+    apk update && \
     apk add --no-cache tzdata ca-certificates && \
     update-ca-certificates && \
     rm -rf /var/cache/apk/*

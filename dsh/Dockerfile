@@ -8,8 +8,8 @@ RUN apt-get update \
   && apt-get install -y --no-install-recommends tzdata util-linux ca-certificates curl git xz-utils unzip libstdc++6 zlib1g \
   && rm -rf /var/lib/apt/lists/*
 
-RUN npm i -g pnpm && npm cache clean -f
-RUN npm config set registry https://registry.npmmirror.com
+RUN npm config set registry https://registry.npmmirror.com \
+  && npm i -g pnpm && npm cache clean -f
 
 COPY environment.mjs toolchains.mjs /usr/local/lib/dsh-env/
 COPY --chmod=0755 tool-proxy /usr/local/lib/dsh-env/tool-proxy
