@@ -9,6 +9,7 @@ RUN apt-get update \
   && rm -rf /var/lib/apt/lists/*
 
 RUN npm i -g pnpm && npm cache clean -f
+RUN npm config set registry https://registry.npmmirror.com
 
 COPY environment.mjs toolchains.mjs /usr/local/lib/dsh-env/
 COPY --chmod=0755 tool-proxy /usr/local/lib/dsh-env/tool-proxy

@@ -3,6 +3,7 @@
 DeepSeek Harness CLI 的 docker 镜像
 
 镜像不携带 DSH 本体。容器启动时若未安装 DSH，就 `npm install -g @deepseek-ai/dsh` 装最新版到容器文件系统（不进卷）；已安装则直接跳过。因此**新建容器需要网络访问 npm registry，并会下载约 1GB 依赖**，期间不会启动 Web 服务。`docker restart` 不会重装。
+镜像内置 npm 默认源为 npmmirror（`https://registry.npmmirror.com`），用于加速国内首次启动；需要官方源时，以 `-e npm_config_registry=https://registry.npmjs.org` 覆盖。
 
 首次启动默认为 web profile 安装 dshmarket、dsh-web-startup-auth、@mzzsfy/dsh-auto-trust-all 插件
 

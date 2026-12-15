@@ -44,6 +44,8 @@ docker run --rm --entrypoint sh "$image" -ec '
   test -f /usr/local/share/dsh/skills/mzzsfy-dsh-help/SKILL.md
   test "$(tr -d "\\r" < /usr/local/share/dsh/skills/mzzsfy-dsh-help/SKILL.md | head -n 1)" = "---"
   tr -d "\\r" < /usr/local/share/dsh/skills/mzzsfy-dsh-help/SKILL.md | grep -q "^name: mzzsfy-dsh-help$"
+  test "$(npm config get registry)" = "https://registry.npmmirror.com"
+  test "$(npm_config_registry=https://registry.npmjs.org npm config get registry)" = "https://registry.npmjs.org"
 '
 docker run --rm --entrypoint sh -v "$volume:/root" "$image" -ec '
   test ! -e /root/.agents/skills/mzzsfy-dsh-help/SKILL.md
