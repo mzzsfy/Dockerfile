@@ -27,3 +27,16 @@ jobs:
 
       - name: Test
         run: bun test newapi_plugins/context-limit-guard/
+
+  opencode-session-id:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check Out
+        uses: actions/checkout@v7
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+
+      - name: Test
+        run: bun test newapi_plugins/opencode-session-id/
